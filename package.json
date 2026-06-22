@@ -3,9 +3,20 @@
   "version": "1.0.0",
   "private": false,
   "description": "HR management demo (relay WebSocket) -- connects to Privos via WS, no public URL needed",
-  "title": "Demo HR Management (Relay)",
+  "title": "Demo KPI TRACKING (Relay)",
   "icon": "/public/icon.svg",
-  "scopes": ["lists:read", "lists:write", "files:read", "files:write", "sandbox:generate", "sandbox:skills:use"],
+  "scopes": [
+    "lists:read",
+    "lists:write",
+    "files:read",
+    "files:write",
+    "sandbox:generate",
+    "sandbox:skills:use",
+    "db:read",
+    "db:write",
+    "db:schema:read",
+    "db:schema:write"
+  ],
   "homepage": "https://privos.ai",
   "author": {
     "name": "PrivOS AI",
@@ -13,7 +24,15 @@
     "url": "https://privos.ai"
   },
   "license": "MIT",
-  "keywords": ["hr", "management", "mcp", "demo", "privos", "relay", "websocket"],
+  "keywords": [
+    "hr",
+    "management",
+    "mcp",
+    "demo",
+    "privos",
+    "relay",
+    "websocket"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/PrivOS-AI/privos-demo-hrm-ws"
@@ -23,11 +42,13 @@
   },
   "scripts": {
     "build": "vite build",
-    "dev": "PRIVOS_DEV_UI=1 tsx src/server.ts",
+    "dev": "tsx src/server.ts",
+    "dev:ui": "tsx src/server.ts",
     "start": "vite build && tsx src/server.ts"
   },
   "dependencies": {
     "dotenv": "^17.3.1",
+    "twitter-api-v2": "^1.15.0",
     "ws": "^8.0.0"
   },
   "devDependencies": {
@@ -36,6 +57,7 @@
     "@types/react-dom": "^18.0.0",
     "@types/ws": "^8.0.0",
     "@vitejs/plugin-react": "^4.0.0",
+    "cross-env": "^7.0.3",
     "react": "^18.0.0",
     "react-dom": "^18.0.0",
     "tsx": "^4.0.0",

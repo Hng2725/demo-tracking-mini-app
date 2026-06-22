@@ -35,6 +35,8 @@ async function start() {
 		setDevPublicUrl(dev.publicUrl);
 	}
 
+
+
 	// First run: no credentials — start pairing flow
 	if (!privosUrl || !clientId || !clientSecret) {
 		console.log('\nNo Privos credentials found. Starting pairing flow...');
@@ -46,7 +48,7 @@ async function start() {
 			version: pkg.version,
 			icon: getIconDataUri(),
 			// Requested scopes — PrivOS grants this subset and uses it to gate the app's
-			// REST calls (app.rest()). See package.json `scopes`.
+			// REST calls (app.rest()) and database operations (app.db()). See package.json `scopes`.
 			scopes: Array.isArray(pkg.scopes) ? pkg.scopes : undefined,
 		});
 
@@ -65,6 +67,10 @@ async function start() {
 	});
 
 	console.log('Relay app running — connected to Privos');
+	console.log('Features available:');
+	console.log('  - HR Management Dashboard');
+	console.log('  - X (Twitter) Account Tracking (with Privos DB)');
+
 }
 
 start().catch((err) => {

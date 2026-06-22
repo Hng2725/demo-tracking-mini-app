@@ -12,6 +12,139 @@ const pkg = _pkg as Record<string, any>;
 const TOOL_NAME = 'hr_management_dashboard';
 const UI_RESOURCE_URI = 'ui://demo-hr-management/form.html';
 
+// X tracking constants
+const X_TRACKING_TOOL_NAME = 'x_tracking_dashboard';
+const X_TRACKING_UI_URI = 'ui://demo-hr-management/x-tracking.html';
+
+// Import X sync handlers
+import { handleXSyncOperation } from './mcp-x-sync-handlers';
+
+// Simple in-memory database for demo (can be replaced with real DB later)
+const xAccountsDb = new Map<string, any>();
+const xPostsDb = new Map<string, any>();
+let accountIdCounter = 1;
+let postIdCounter = 1;
+
+/**
+ * Handle Privos DB query operation
+ */
+async function handlePrivosDbQuery(params: any): Promise<any> {
+	console.log('[Privos DB] Query:', params);
+
+	const { collection, where, orderBy, limit } = params;
+
+	if (collection === 'x_accounts') {
+		let results = Array.from(xAccountsDb.values());
+
+		// Apply filters
+		if (where && Array.isArray(where)) {
+			for (const condition of where) {
+				results = results.filter((item) => {
+					const value = item[condition.field];
+					switch (condition.op) {
+						case '==':
+							return value === condition.value;
+						case '!=':
+							return value !== condition.value;
+						default:
+							return true;
+					}
+				});
+			}
+		}
+
+		// Apply sorting
+		if (orderBy && Array.isArray(orderBy)) {
+			const sortField = orderBy[0].field;
+			const direction = orderBy[0].direction || 'asc';
+			results.sort((a, b) => {
+				const aVal = a[sortField] || '';
+				const bVal = b[sortField] || '';
+				const comparison = aVal > bVal ? 1 : aVal < bVal ? -1 : 0;
+				return direction === 'asc' ? comparison : -comparison;
+			});
+		}
+
+		// Apply limit
+		if (limit) {
+			results = results.slice(0, limit);
+		}
+
+		return { records: results, total: results.length };
+	}
+
+	if (collection === 'x_posts') {
+		let results = Array.from(xPostsDb.values());
+
+		// Apply filters
+		if (where && Array.isArray(where)) {
+			for (const condition of where) {
+				results = results.filter((item) => {
+					const value = item[condition.field];
+					switch (condition.op) {
+						case '==':
+							return value === condition.value || value === `x_accounts/${condition.value}`;
+						default:
+							return true;
+					}
+				});
+			}
+		}
+
+		return { records: results, total: results.length };
+	}
+
+	return { records: [], total: 0 };
+}
+
+/**
+ * Handle Privos DB create operation
+ */
+async function handlePrivosDbCreate(params: any): Promise<any> {
+	console.log('[Privos DB] Create:', params);
+
+	const { collection, data } = params;
+
+	if (collection === 'x_accounts') {
+		const accountId = `acc_${accountIdCounter++}`;
+		const account = {
+			_id: accountId,
+			...data,
+			_createdAt: new Date().toISOString(),
+			_updatedAt: new Date().toISOString(),
+		};
+		xAccountsDb.set(accountId, account);
+		console.log('✓ Account created:', account);
+		return account;
+	}
+
+	if (collection === 'x_posts') {
+		const postId = `post_${postIdCounter++}`;
+		const post = {
+			_id: postId,
+			...data,
+			_createdAt: new Date().toISOString(),
+			_updatedAt: new Date().toISOString(),
+		};
+		xPostsDb.set(postId, post);
+		console.log('✓ Post created:', post);
+		return post;
+	}
+
+	throw new Error('Unknown collection: ' + collection);
+}
+
+/**
+ * Handle Privos DB register collection operation
+ */
+async function handlePrivosDbRegisterCollection(params: any): Promise<any> {
+	console.log('[Privos DB] Register collection:', params);
+
+	// For demo, just return success
+	// In production, this would create MongoDB schema
+	return { success: true, message: 'Collection registered (demo mode)' };
+}
+
 /** Read icon as data URI from package.json icon path */
 function getIconDataUri(): string | undefined {
 	const iconPath = pkg.icon?.startsWith('/') ? path.join(__dirname, '..', pkg.icon) : undefined;
@@ -44,7 +177,7 @@ export function invalidateUiCache(): void {
 }
 
 /** Handle an incoming MCP JSON-RPC request and return the result */
-export function handleMcpMessage(method: string, _id: number, params: any): any {
+export async function handleMcpMessage(method: string, _id: number, params: any): Promise<any> {
 	switch (method) {
 		case 'initialize':
 			return {
@@ -63,6 +196,9 @@ export function handleMcpMessage(method: string, _id: number, params: any): any 
 		case 'notifications/initialized':
 			return {};
 
+		case 'ping':
+			return {};
+
 		case 'tools/list':
 			return {
 				tools: [
@@ -78,25 +214,65 @@ export function handleMcpMessage(method: string, _id: number, params: any): any 
 							ui: { resourceUri: UI_RESOURCE_URI },
 						},
 					},
-				],
-			};
-
-		case 'tools/call':
-			if (params?.name !== TOOL_NAME) {
-				throw new Error(`Unknown tool: ${params?.name || '<missing>'}`);
-			}
-			return {
-				content: [
 					{
-						type: 'resource',
-						resource: {
-							uri: UI_RESOURCE_URI,
-							mimeType: 'text/html;profile=mcp-app',
-							text: getInlineUiHtml(),
+						name: X_TRACKING_TOOL_NAME,
+						title: 'X (Twitter) Account Tracking',
+						description: 'Track X accounts, monitor posts, and analyze engagement metrics using Privos DB',
+						inputSchema: {
+							type: 'object',
+							properties: {
+								roomId: { type: 'string' },
+								createdBy: { type: 'string' },
+							},
+						},
+						_meta: {
+							ui: { resourceUri: X_TRACKING_UI_URI },
 						},
 					},
 				],
 			};
+
+		case 'tools/call':
+			if (params?.name === TOOL_NAME) {
+				return {
+					content: [
+						{
+							type: 'resource',
+							resource: {
+								uri: UI_RESOURCE_URI,
+								mimeType: 'text/html;profile=mcp-app',
+								text: getInlineUiHtml(),
+							},
+						},
+					],
+				};
+			} else if (params?.name === X_TRACKING_TOOL_NAME) {
+				return {
+					content: [
+						{
+							type: 'resource',
+							resource: {
+								uri: X_TRACKING_UI_URI,
+								mimeType: 'text/html;profile=mcp-app',
+								text: getInlineUiHtml(),
+							},
+						},
+					],
+				};
+			} else if (params?.name === 'x_sync_operation') {
+				// Handle X API sync operations from the UI
+				const result = await handleXSyncOperation(params?.arguments?.operation, params?.arguments?.params);
+				return {
+					content: [
+						{
+							type: 'text',
+							text: JSON.stringify(result)
+						}
+					]
+				};
+			} else {
+				throw new Error(`Unknown tool: ${params?.name || '<missing>'}`);
+			}
 
 		case 'resources/read':
 			return {
@@ -108,6 +284,20 @@ export function handleMcpMessage(method: string, _id: number, params: any): any 
 					},
 				],
 			};
+		case 'privos_db_query':
+		case 'privos.db.query':
+			// Handle Privos DB query operations
+			return await handlePrivosDbQuery(params);
+
+		case 'privos_db_create':
+		case 'privos.db.create':
+			// Handle Privos DB create operations
+			return await handlePrivosDbCreate(params);
+
+		case 'privos_db_register_collection':
+		case 'privos.db.registerCollection':
+			// Handle Privos DB schema registration
+			return await handlePrivosDbRegisterCollection(params);
 
 		default:
 			throw new Error(`Unknown method: ${method}`);
@@ -186,6 +376,17 @@ function getInlineUiHtml(): string {
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>${pkg.title || 'Demo HR Management'}</title>
   <style>${cssContent}</style>
+  <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@18",
+        "react/jsx-runtime": "https://esm.sh/react@18/jsx-runtime",
+        "react-dom/client": "https://esm.sh/react-dom@18/client",
+        "react-dom": "https://esm.sh/react-dom@18",
+        "recharts": "https://esm.sh/recharts@2.12.3?deps=react@18,react-dom@18"
+      }
+    }
+  </script>
 </head>
 <body>
   <div id="root"></div>

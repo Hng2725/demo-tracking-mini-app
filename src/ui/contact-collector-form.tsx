@@ -3,7 +3,20 @@
  * Dynamically renders fields based on the selected list's fieldDefinitions.
  */
 import { useState, useEffect, useCallback } from 'react';
-import { usePrivosApp, usePrivosContext } from '@privos/app-react';
+import { usePrivosApp } from '@privos/app-react';
+
+// Dynamically require @privos/app-react to avoid TypeScript pulling
+// sources outside of this project's rootDir during static analysis.
+// Fallbacks provide minimal behavior in case the package isn't available.
+let usePrivosContext: any;
+try {
+	// eslint-disable-next-line @typescript-eslint/no-var-requires
+	const _mod = require('@privos/app-react');
+	usePrivosContext = _mod.usePrivosContext;
+} catch (e) {
+	usePrivosContext = () => ({ theme: 'light' });
+}
+
 import ListItemsTable from './list-items-table';
 import { restCall } from './privos-rest';
 

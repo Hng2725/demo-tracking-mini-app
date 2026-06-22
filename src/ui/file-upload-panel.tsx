@@ -9,7 +9,29 @@
  * Text content is fetched via the same-origin content proxy.
  */
 import { useState, useEffect, useCallback } from 'react';
-import { usePrivosApp, usePrivosContext } from '@privos/app-react';
+
+// Dynamically require @privos/app-react to avoid TypeScript pulling
+// sources outside of this project's rootDir during static analysis.
+// Fallbacks provide minimal behavior in case the package isn't available.
+let usePrivosApp: any;
+let usePrivosContext: any;
+try {
+	// eslint-disable-next-line @typescript-eslint/no-var-requires
+	const _mod = require('@privos/app-react');
+	usePrivosApp = _mod.usePrivosApp;
+	usePrivosContext = _mod.usePrivosContext;
+} catch (e) {
+	// Fallbacks for dev/build environments where the package cannot be resolved.
+	usePrivosApp = () => ({
+		callServerTool: async () => { throw new Error('Privos not available'); },
+		rest: async () => { throw new Error('Privos not available'); },
+		uploadFile: async () => { throw new Error('Privos not available'); },
+		connect: async () => {},
+		disconnect: () => {},
+	});
+	usePrivosContext = () => ({ theme: 'light' });
+}
+
 import { restCall } from './privos-rest';
 
 interface RoomFile {
